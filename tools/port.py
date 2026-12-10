@@ -9,7 +9,7 @@ The game repository is PORT_GAME_ROOT, else the one that holds this repository a
   config/modules.json       the lifted modules
   generated/                the lifted C
   ext/<shared repository>   android-win32-d3d9-host, android-port-native-libs, x86-recomp-lifter,
-                            android-port-launcher, android-port-app (git subtrees)
+                            android-port-launcher, android-port-app (git submodules)
   tools/game_build.py       optional hooks of the APK build (resources(res) adds generated resources)
   local.json                this machine's settings (gitignored): android_sdk, java_home, keystore, ...
 

@@ -5,7 +5,7 @@ layer and the Win32 host into the game's native library, package it with the sha
 and the game's Java into a signed APK, and measure and profile it on a device. They hold nothing about any game:
 each game describes itself in its own repository, and these tools find it there.
 
-It is one of the repositories a port is assembled from, each held in the game's repository as a git subtree:
+It is one of the repositories a port is assembled from, each held in the game's repository as a git submodule under `ext/`:
 
 | Repository | Role |
 | --- | --- |

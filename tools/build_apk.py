@@ -272,7 +272,7 @@ def main():
         # The launcher: its sources in this game's package, the manifest with its markers expanded,
         # assets/launcher (port.json, build.json) and the icons of android/app/res.
         if LAUNCHER is None:
-            parser.error("The launcher base is missing: add it as ext/android-port-launcher (git subtree) or beside the project")
+            parser.error("The launcher base is missing: run `git submodule update --init` for ext/android-port-launcher, or put it beside the project")
         sys.path.insert(0, str(LAUNCHER / "tools"))
         import launcher as port_launcher
         manifest_text = (ROOT / "android/app/AndroidManifest.xml").read_text(encoding="utf-8")

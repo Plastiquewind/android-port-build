@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import port
-# The lifter's passes (x87 slots and locals, call protocol, function coverage), held as a git subtree.
+# The lifter's passes (x87 slots and locals, call protocol, function coverage), a git submodule.
 sys.path.insert(0, str(port.LIFTER / "tools"))
 import x87_slots
 
@@ -80,7 +80,7 @@ def split_giants(text):
 
 # Paths below are the game repository's (tools/port.py).
 ROOT = port.GAME
-# The shared native libraries (DXVK and its bridge, Turnip, vkd3d-shader, OpenAL Soft), held as a git subtree.
+# The shared native libraries (DXVK and its bridge, Turnip, vkd3d-shader, OpenAL Soft), a git submodule.
 NATIVE = port.NATIVE
 # The game layer (android/game): its C sources are built with the host's; build.json names the lifted bodies it
 # wraps (direct calls reach __wrap_<name>, which calls __real_<name>) and those whose callers may share a unit.
