@@ -51,6 +51,9 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build/android" / port.LIBRARY_FILE)
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--opt", type=int, default=2, choices=(0, 1, 2), help="optimisation level of the lifted code")
+    parser.add_argument("--block-pc", action="store_true",
+                        help="keep the guest PC store at every branch target of the lifted code, so a fault report "
+                             "names the block and not only the function and its last call")
     parser.add_argument("--opt-module", action="append", default=[], metavar="ID=N",
                         help="optimisation level of one lifted module (MODULE64 id), repeatable")
     args = parser.parse_args()
@@ -89,8 +92,12 @@ def main():
         # HOST64_SITE_CACHE=0 turns the caches off at run time. RECOMP64_CONST_GUEST_BASE: the host sets the guest
         # base once, before any lifted code runs, so lifted bodies load it once. The capture-tracking limit keeps
         # LLVM from ignoring the bodies' restrict CPU in large functions, which use it more than 100 times.
+        # RECOMP64_NO_BLOCK_PC: no guest PC store at each branch target (--block-pc keeps them); a body still stores
+        # its own address at its entry and the return address after each call.
         flags = common + ["-w", "-DRECOMP64_SITE_CACHE", "-DRECOMP64_CONST_GUEST_BASE",
                           "-mllvm", "-capture-tracking-max-uses-to-explore=100000", "-I" + str(folder)]
+        if not args.block_pc:
+            flags.append("-DRECOMP64_NO_BLOCK_PC")
         if ident in module_opt:
             flags = [f"-O{module_opt[ident]}" if f.startswith("-O") else f for f in flags]
         renames = [f"-Drecomp_dispatch_table={ident}_dispatch_table", f"-Drecomp_dispatch_count={ident}_dispatch_count",
