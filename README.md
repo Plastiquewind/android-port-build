@@ -28,7 +28,7 @@ It is one of the repositories a port is assembled from, each held in the game's 
 | `android/app/` | The manifest (its package), the game's Java and resources |
 | `android/port.json` | The launcher's description (its `app.logTag`, renderers) |
 | `config/modules.json`, `generated/` | The lifted modules and their C |
-| `tools/game_build.py` | Optional: `resources(res)` adds generated resources (an icon from the installed game, artwork) |
+| `tools/game_build.py` | Optional: `resources(res)` adds generated resources (an icon from the installed game, artwork). What it writes is kept in `build/art-cache/`, and builds without the game installed use that copy (`tools/art_cache.py`) |
 | `tools/exe_icon.py` | A PNG from an icon image in a Windows executable, PNG-encoded or an old DIB (used by `build_apk.icon_from_exe(exe, target)`) |
 | `local.json` | This machine (gitignored): `android_sdk`, `java_home`, `keystore`, `key_alias`, `keystore_password_file` |
 
@@ -38,6 +38,7 @@ It is one of the repositories a port is assembled from, each held in the game's 
 | --- | --- |
 | `tools/build_android.py` | Compiles `generated/`, the game layer, the host, MojoShader and dlmalloc for ARM64 with the NDK, applying the lifter's call protocol and x87 plans, and links `build/android/lib<library>.so` (`--shared`) or a command-line executable. Objects are cached by content. |
 | `tools/build_apk.py` | Builds the library (unless `--library`), the launcher (sources in the game's package, manifest markers, the Vulkan probe), the game's and the shared Java, the resources, and signs `build/apk/<apk>`. The version comes from a `v*` tag on HEAD (`--version` otherwise), and the versionCode from the version, so every later release installs over an earlier one. |
+| `tools/art_cache.py` | The kept art: `list` shows it, `import <apk>` fills it from an earlier APK of the port when the game is already gone. It is the game's art, so it stays out of git |
 | `tools/build_host_test.py` | Links one host C fixture with the objects of the current build, for a device |
 | `tools/make_pe_tables.py` | Writes the game layer's `pe_tables.inc` (the lifted images linked into the library) |
 | `tools/shader_pairs.py` | Writes the game layer's `shader_pairs.c` from shader pairs recorded on devices |
@@ -72,7 +73,7 @@ android-37.0, NDK 27.2.12479018), a JDK 17 or newer.
 ## Tests
 
 ```powershell
-python -m unittest tests.test_native_bundle tests.test_native_same_unit_calls tests.test_measure_frames tests.test_exe_icon
+python -m unittest tests.test_native_bundle tests.test_native_same_unit_calls tests.test_measure_frames tests.test_exe_icon tests.test_art_cache
 ```
 
 ## License

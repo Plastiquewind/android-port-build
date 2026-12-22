@@ -19,6 +19,7 @@ import tempfile
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import art_cache
 import exe_icon
 import port
 from build_android import native_dependencies, sha
@@ -303,9 +304,10 @@ def main():
         resources = stage / "resources.zip"
         res = stage / "res"
         shutil.copytree(ROOT / "android/app/res", res)
+        art = None   # where the game's art came from: "game", "cache", or no hook
         hooks = game_hooks()
         if hooks is not None and hasattr(hooks, "resources"):
-            hooks.resources(res)
+            art = art_cache.resources(ROOT, res, hooks.resources)
         run(tools / "aapt2.exe", "compile", "--dir", res, "-o", resources)
         run(tools / "aapt2.exe", "link", "-I", android, "--manifest", prepared["manifest"],
             "-A", assets, resources, "-o", stage / "base.apk")
@@ -343,7 +345,7 @@ def main():
                "strip_tool_sha256": sha(strip),
                "package": port.manifest_package(), "native_dependencies": native_pins,
                "version_name": version_name, "version_code": version_code(version_name),
-               "signing": signing, "signer_certificate_sha256": signed_sha,
+               "signing": signing, "signer_certificate_sha256": signed_sha, "art": art,
                "renderers": [m["id"] for m in port.port_spec().get("renderers", {}).get("modes", [])],
                "audio": "WASAPI over AAudio (64-bit host)" if args.host64 else "OpenAL Soft / Oboe AAudio",
                "launcher": {"package": prepared["package"], "commit": port_launcher.git_commit(LAUNCHER),
