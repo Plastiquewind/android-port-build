@@ -62,6 +62,7 @@ LICENSE_TITLES = {
     "adrenotools.BSD-2-Clause.txt": "adrenotools.txt",
     "linkernsbypass.BSD-2-Clause.txt": "linkernsbypass.txt",
     "Mesa-license.rst": "Mesa Turnip.txt",
+    "PanVK-LICENSE.txt": "Mesa PanVK.txt",
     "NOTICE": "LLVM libc++ (Android NDK).txt",
 }
 # Generic file names of a component's own folder (reference/<folder>/<name>).
@@ -149,6 +150,23 @@ def game_hooks():
     return module
 
 
+def panvk_driver(spec, native):
+    """{packaged name: file} and the license of the PanVK driver for Mali GPUs, when port.json has a panvk mode that
+    names one ("driver"); nothing otherwise. ValueError when it is not there or not the pinned one."""
+    names = {mode["driver"] for mode in (spec.get("renderers") or {}).get("modes", [])
+             if mode.get("kind") == "panvk" and mode.get("driver")}
+    if not names:
+        return {}, []
+    pin = json.loads((native / "dependencies-panvk.json").read_text(encoding="utf-8"))
+    if names != {pin["packaged_as"]}:
+        raise ValueError(f"port.json names the PanVK driver {', '.join(sorted(names))}; "
+                         f"android-port-native-libs has {pin['packaged_as']}")
+    path = native / "build/panvk-runtime" / pin["packaged_as"]
+    if not path.is_file() or sha(path) != pin["library_sha256"]:
+        raise ValueError(f"missing or outdated {path}: python ext/android-port-native-libs/tools/fetch_panvk.py")
+    return {pin["packaged_as"]: path}, [native / pin["license_file"]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--library", type=Path, help="Use an already built lib<library>.so")
@@ -206,6 +224,13 @@ def main():
         built = json.loads(library.with_suffix(".json").read_text())
     if built.get("sha256") != hashlib.sha256(data).hexdigest() or (not args.host64 and built.get("native_dependencies") != native_pins):
         parser.error("Game library receipt does not match the current native audio/DXVK bundle; rebuild it first")
+    try:
+        panvk, panvk_licenses = panvk_driver(port.port_spec(), port.NATIVE)
+    except ValueError as error:
+        parser.error(str(error))
+    runtime = {**runtime, **panvk}
+    pinned = {**pinned, **{path: sha(path) for path in panvk.values()}}
+    licenses = [*licenses, *panvk_licenses]
     out = args.output.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     # Release signing: a keystore (PORT_KEYSTORE / "keystore" in local.json, alias PORT_KEY_ALIAS / "key_alias",
