@@ -5,6 +5,7 @@ The game repository is PORT_GAME_ROOT, else the one that holds this repository a
   android/game/build.json   what the build needs to know about the game (below)
   android/game/             the game layer (port_game.h and its C files), built with the host
   android/app/              the game's activity, manifest (its package) and resources
+  android/game/missing_imports.json   optional: why imports nothing implements may stay so (tools/check_imports.py)
   android/port.json         the launcher's description of the port (its log tag, renderers)
   config/modules.json       the lifted modules
   generated/                the lifted C

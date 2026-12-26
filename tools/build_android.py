@@ -335,6 +335,8 @@ def main():
                              "plan places, where ext/x86-recomp-lifter/tools/x87_slots.py kept the window; on by default "
                              "(build/call-protocol-v2/x87-v3.json)")
     parser.add_argument("--no-x87-locals", action="store_true", help="ext/x86-recomp-lifter/tools/x87_slots.py's result only")
+    parser.add_argument("--allow-missing-imports", action="store_true",
+                        help="Only report functions missing without a reason (tools/check_imports.py), for a trial build")
     parser.add_argument("--no-threaded", action="store_true",
                         help="One machine lock for all lifted code (no RECOMP_THREADED): guest threads take turns")
     args = parser.parse_args()
@@ -625,6 +627,17 @@ def main():
                     str(NATIVE / "build/vkd3d/libvkd3d_shader.a"), "-Wl,--exclude-libs,libvkd3d_shader.a",
                     "-L" + str(runtime["libc++_shared.so"].parent), "-lc++_shared",
                     "-lEGL", "-lGLESv3", "-laaudio", "-lz"], cwd=ROOT, check=True)
+    if args.shared:
+        import check_imports
+        try:
+            text, unlisted = check_imports.check(out, generated)
+            print(text, flush=True)
+            if unlisted and not args.allow_missing_imports:
+                raise SystemExit(check_imports.HELP)
+        except BaseException:   # no library that could be packaged; the objects stay, a corrected build is quick
+            out.unlink()
+            out.with_suffix(".json").unlink(missing_ok=True)
+            raise
     receipt = {"output": str(out), "sha256": sha(out), "compiler": compiler,
                "target": "aarch64-linux-android29", "cflags": common, "generated_cflags": generated_flags,
                "call_protocol": ({"summary": str(args.call_protocol.resolve()), "summary_sha256": sha(args.call_protocol.resolve()),
