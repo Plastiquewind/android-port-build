@@ -21,6 +21,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import art_cache
 import exe_icon
+import java_libraries
 import port
 from build_android import native_dependencies, sha
 
@@ -324,6 +325,15 @@ def main():
         print(f"version {version_name} (versionCode {version_code(version_name)})", flush=True)
         prepared = port_launcher.prepare(ROOT / "android/port.json", versioned, stage / "launcher")
         shutil.copytree(Path(prepared["assets"]) / "launcher", assets / "launcher")
+        # Java libraries, only for a port.json that opts into a launcher feature that needs them.
+        libraries, jars = None, []
+        if prepared.get("libraries"):
+            libraries = java_libraries.load(prepared["libraries"])
+            jars = java_libraries.fetch(libraries, ROOT / "build/java-libraries")
+            for source in java_libraries.licenses(libraries):
+                if (native_licenses / source.name).exists():
+                    parser.error(f"Two licenses would share the name {source.name}")
+                shutil.copy2(source, native_licenses / source.name)
         # The launcher's Vulkan driver check (process :probe) behind the DXVK modes.
         probe = port_launcher.build_probe(stage / "probe", prepared["package"]) if prepared["probe"] else None
         resources = stage / "resources.zip"
@@ -339,13 +349,25 @@ def main():
         # The game's Java, the shared app classes (android-port-app, when the game holds it) and the launcher.
         sources = sorted((ROOT / "android/app/src").rglob("*.java")) + sorted((port.APP / "src").rglob("*.java"))
         sources += [Path(p) for p in prepared["sources"]]
-        run(java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-cp", android, "-d", classes, *sources)
+        run(java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, [android, *jars])),
+            "-d", classes, *sources)
         run(java / "java.exe", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8",
-            "--lib", android, "--min-api", "30", "--output", dex, *sorted(classes.rglob("*.class")))
+            "--lib", android, *[x for jar in jars for x in ("--classpath", jar)],
+            "--min-api", "30", "--output", dex, *sorted(classes.rglob("*.class")))
+        library_dex = []
+        if libraries:
+            compiled = stage / "app.jar"
+            with zipfile.ZipFile(compiled, "w") as archive:
+                for path in sorted(classes.rglob("*.class")):
+                    archive.write(path, path.relative_to(classes).as_posix())
+            library_dex = java_libraries.shrink(jars, libraries["keep"], compiled, java / "java.exe", tools / "lib/d8.jar",
+                                                android, 30, ROOT / "build/java-libraries")
         unsigned = stage / "unsigned.apk"
         shutil.copy2(stage / "base.apk", unsigned)
         with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as apk:
             apk.write(dex / "classes.dex", "classes.dex")
+            for number, source in enumerate(library_dex, 2):
+                apk.write(source, f"classes{number}.dex")
             apk.write(packaged_library, "lib/arm64-v8a/" + port.LIBRARY_FILE)
             for name, source in sorted(runtime.items()):
                 apk.write(source, "lib/arm64-v8a/" + name)
@@ -376,6 +398,8 @@ def main():
                "launcher": {"package": prepared["package"], "commit": port_launcher.git_commit(LAUNCHER),
                             "probe_sha256": probe_sha},
                "gameplay": "NOT YET VERIFIED"}
+    if libraries:
+        receipt["java_libraries"] = {item["artifact"]: item["sha256"] for item in libraries["artifacts"]}
     out.with_suffix(".json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps(receipt, indent=2))
 
