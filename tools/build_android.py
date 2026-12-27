@@ -90,7 +90,8 @@ HOST_DIRS = [port.HOST / "host", ROOT / "android/game"]
 GAME_BUILD = port.BUILD
 WRAPS = list(GAME_BUILD["wraps"])
 SAME_UNIT_WRAPS = list(GAME_BUILD.get("same_unit_wraps", []))
-# "direct3d8": true for a game that draws with Direct3D 8: DXVK's d3d8 library and its bridge come along.
+# "direct3d8": true for a game that draws with Direct3D 8: DXVK's d3d8 library and its bridge come along,
+# and the host's OpenGL ES renderer is compiled with its Direct3D 8 interfaces.
 DIRECT3D8 = GAME_BUILD.get("direct3d8", False) is True
 
 
@@ -546,8 +547,8 @@ def main():
             flags.append("-I" + str(NATIVE / "reference/vkd3d/include"))
         if source.name == "d3d9_dxvk.c":
             flags += ["-I" + str(NATIVE / "dxvk"), "-I" + str(NATIVE / "build/dxvk")]
-            if DIRECT3D8:
-                flags.append("-DVOID_DXVK_D3D8")
+        if DIRECT3D8 and source.name.startswith("d3d9_"):
+            flags.append("-DVOID_DXVK_D3D8")
         if args.rt_check and source.name.startswith("d3d9_"):
             flags.append("-DVOID_RT_CHECK")
         if coverage:
