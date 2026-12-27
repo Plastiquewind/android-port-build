@@ -25,6 +25,7 @@ It is one of the repositories a port is assembled from, each held in the game's 
 | --- | --- |
 | `android/game/build.json` | `library` (the native library: `lib<library>.so`), `apk` (its file name), `edition`, `wraps`, `same_unit_wraps`, `optnone_lines`, `optnone_default`, `x87_slot_modules`, `direct3d8` (optional: `true` for a game that draws with Direct3D 8) |
 | `android/game/` | The game layer: `port_game.h` and its C files, built with the host |
+| `android/game/missing_imports.json` | Optional: the imported functions nothing implements, each with the reason why the game never calls it. With it, the build fails on any other (`tools/check_imports.py`) |
 | `android/app/` | The manifest (its package), the game's Java and resources |
 | `android/port.json` | The launcher's description (its `app.logTag`, renderers) |
 | `config/modules.json`, `generated/` | The lifted modules and their C |
@@ -40,6 +41,7 @@ It is one of the repositories a port is assembled from, each held in the game's 
 | `tools/build_apk.py` | Builds the library (unless `--library`), the launcher (sources in the game's package, manifest markers, the Vulkan probe), the game's and the shared Java, the resources, and signs `build/apk/<apk>`. The version comes from a `v*` tag on HEAD (`--version` otherwise), and the versionCode from the version, so every later release installs over an earlier one. |
 | `tools/art_cache.py` | The kept art: `list` shows it, `import <apk>` fills it from an earlier APK of the port when the game is already gone. It is the game's art, so it stays out of git |
 | `tools/build_host_test.py` | Links one host C fixture with the objects of the current build, for a device |
+| `tools/check_imports.py` | Finds the functions the lifted modules import that no lifted module, host file or game layer implements; `--list` prints them all. `build_android.py --shared` runs it after linking (`--allow-missing-imports` only reports). Not for the 64-bit host, nor for functions looked up with GetProcAddress |
 | `tools/make_pe_tables.py` | Writes the game layer's `pe_tables.inc` (the lifted images linked into the library) |
 | `tools/shader_pairs.py` | Writes the game layer's `shader_pairs.c` from shader pairs recorded on devices |
 | `tools/measure_frames.py` | Frame timing of a running game from SurfaceFlinger, with the game's own DXVK counters |
@@ -73,7 +75,7 @@ android-37.0, NDK 27.2.12479018), a JDK 17 or newer.
 ## Tests
 
 ```powershell
-python -m unittest tests.test_native_bundle tests.test_native_same_unit_calls tests.test_measure_frames tests.test_exe_icon tests.test_art_cache
+python -m unittest tests.test_native_bundle tests.test_native_same_unit_calls tests.test_measure_frames tests.test_exe_icon tests.test_art_cache tests.test_check_imports
 ```
 
 ## License

@@ -21,6 +21,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import art_cache
 import exe_icon
+import java_libraries
 import port
 from build_android import native_dependencies, sha
 
@@ -62,6 +63,7 @@ LICENSE_TITLES = {
     "adrenotools.BSD-2-Clause.txt": "adrenotools.txt",
     "linkernsbypass.BSD-2-Clause.txt": "linkernsbypass.txt",
     "Mesa-license.rst": "Mesa Turnip.txt",
+    "PanVK-LICENSE.txt": "Mesa PanVK.txt",
     "NOTICE": "LLVM libc++ (Android NDK).txt",
 }
 # Generic file names of a component's own folder (reference/<folder>/<name>).
@@ -149,6 +151,23 @@ def game_hooks():
     return module
 
 
+def panvk_driver(spec, native):
+    """{packaged name: file} and the license of the PanVK driver for Mali GPUs, when port.json has a panvk mode that
+    names one ("driver"); nothing otherwise. ValueError when it is not there or not the pinned one."""
+    names = {mode["driver"] for mode in (spec.get("renderers") or {}).get("modes", [])
+             if mode.get("kind") == "panvk" and mode.get("driver")}
+    if not names:
+        return {}, []
+    pin = json.loads((native / "dependencies-panvk.json").read_text(encoding="utf-8"))
+    if names != {pin["packaged_as"]}:
+        raise ValueError(f"port.json names the PanVK driver {', '.join(sorted(names))}; "
+                         f"android-port-native-libs has {pin['packaged_as']}")
+    path = native / "build/panvk-runtime" / pin["packaged_as"]
+    if not path.is_file() or sha(path) != pin["library_sha256"]:
+        raise ValueError(f"missing or outdated {path}: python ext/android-port-native-libs/tools/fetch_panvk.py")
+    return {pin["packaged_as"]: path}, [native / pin["license_file"]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--library", type=Path, help="Use an already built lib<library>.so")
@@ -206,6 +225,13 @@ def main():
         built = json.loads(library.with_suffix(".json").read_text())
     if built.get("sha256") != hashlib.sha256(data).hexdigest() or (not args.host64 and built.get("native_dependencies") != native_pins):
         parser.error("Game library receipt does not match the current native audio/DXVK bundle; rebuild it first")
+    try:
+        panvk, panvk_licenses = panvk_driver(port.port_spec(), port.NATIVE)
+    except ValueError as error:
+        parser.error(str(error))
+    runtime = {**runtime, **panvk}
+    pinned = {**pinned, **{path: sha(path) for path in panvk.values()}}
+    licenses = [*licenses, *panvk_licenses]
     out = args.output.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     # Release signing: a keystore (PORT_KEYSTORE / "keystore" in local.json, alias PORT_KEY_ALIAS / "key_alias",
@@ -299,6 +325,15 @@ def main():
         print(f"version {version_name} (versionCode {version_code(version_name)})", flush=True)
         prepared = port_launcher.prepare(ROOT / "android/port.json", versioned, stage / "launcher")
         shutil.copytree(Path(prepared["assets"]) / "launcher", assets / "launcher")
+        # Java libraries, only for a port.json that opts into a launcher feature that needs them.
+        libraries, jars = None, []
+        if prepared.get("libraries"):
+            libraries = java_libraries.load(prepared["libraries"])
+            jars = java_libraries.fetch(libraries, ROOT / "build/java-libraries")
+            for source in java_libraries.licenses(libraries):
+                if (native_licenses / source.name).exists():
+                    parser.error(f"Two licenses would share the name {source.name}")
+                shutil.copy2(source, native_licenses / source.name)
         # The launcher's Vulkan driver check (process :probe) behind the DXVK modes.
         probe = port_launcher.build_probe(stage / "probe", prepared["package"]) if prepared["probe"] else None
         resources = stage / "resources.zip"
@@ -314,13 +349,25 @@ def main():
         # The game's Java, the shared app classes (android-port-app, when the game holds it) and the launcher.
         sources = sorted((ROOT / "android/app/src").rglob("*.java")) + sorted((port.APP / "src").rglob("*.java"))
         sources += [Path(p) for p in prepared["sources"]]
-        run(java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-cp", android, "-d", classes, *sources)
+        run(java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, [android, *jars])),
+            "-d", classes, *sources)
         run(java / "java.exe", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8",
-            "--lib", android, "--min-api", "30", "--output", dex, *sorted(classes.rglob("*.class")))
+            "--lib", android, *[x for jar in jars for x in ("--classpath", jar)],
+            "--min-api", "30", "--output", dex, *sorted(classes.rglob("*.class")))
+        library_dex = []
+        if libraries:
+            compiled = stage / "app.jar"
+            with zipfile.ZipFile(compiled, "w") as archive:
+                for path in sorted(classes.rglob("*.class")):
+                    archive.write(path, path.relative_to(classes).as_posix())
+            library_dex = java_libraries.shrink(jars, libraries["keep"], compiled, java / "java.exe", tools / "lib/d8.jar",
+                                                android, 30, ROOT / "build/java-libraries")
         unsigned = stage / "unsigned.apk"
         shutil.copy2(stage / "base.apk", unsigned)
         with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as apk:
             apk.write(dex / "classes.dex", "classes.dex")
+            for number, source in enumerate(library_dex, 2):
+                apk.write(source, f"classes{number}.dex")
             apk.write(packaged_library, "lib/arm64-v8a/" + port.LIBRARY_FILE)
             for name, source in sorted(runtime.items()):
                 apk.write(source, "lib/arm64-v8a/" + name)
@@ -351,6 +398,8 @@ def main():
                "launcher": {"package": prepared["package"], "commit": port_launcher.git_commit(LAUNCHER),
                             "probe_sha256": probe_sha},
                "gameplay": "NOT YET VERIFIED"}
+    if libraries:
+        receipt["java_libraries"] = {item["artifact"]: item["sha256"] for item in libraries["artifacts"]}
     out.with_suffix(".json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps(receipt, indent=2))
 
