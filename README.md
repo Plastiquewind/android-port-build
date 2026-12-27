@@ -23,7 +23,7 @@ It is one of the repositories a port is assembled from, each held in the game's 
 
 | Path | What |
 | --- | --- |
-| `android/game/build.json` | `library` (the native library: `lib<library>.so`), `apk` (its file name), `edition`, `wraps`, `same_unit_wraps`, `optnone_lines`, `optnone_default`, `x87_slot_modules` |
+| `android/game/build.json` | `library` (the native library: `lib<library>.so`), `apk` (its file name), `edition`, `wraps`, `same_unit_wraps`, `optnone_lines`, `optnone_default`, `x87_slot_modules`, `direct3d8` (optional: `true` for a game that draws with Direct3D 8) |
 | `android/game/` | The game layer: `port_game.h` and its C files, built with the host |
 | `android/app/` | The manifest (its package), the game's Java and resources |
 | `android/port.json` | The launcher's description (its `app.logTag`, renderers) |

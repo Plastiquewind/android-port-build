@@ -22,6 +22,7 @@ android/game/build.json:
   same_unit_wraps  those of the wraps whose callers may share a translation unit with the body
   optnone_lines    {module: lines}: lifted bodies longer than this compile without optimisation
   optnone_default  the same for other modules (12000)
+  direct3d8        true for a 32-bit game that draws with Direct3D 8 (optional; needs DXVK, there is no OpenGL ES renderer)
   x87_slot_modules lifted modules whose x87 stack goes into C locals (tools of x86-recomp-lifter)
 """
 import json

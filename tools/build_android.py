@@ -90,6 +90,8 @@ HOST_DIRS = [port.HOST / "host", ROOT / "android/game"]
 GAME_BUILD = port.BUILD
 WRAPS = list(GAME_BUILD["wraps"])
 SAME_UNIT_WRAPS = list(GAME_BUILD.get("same_unit_wraps", []))
+# "direct3d8": true for a game that draws with Direct3D 8: DXVK's d3d8 library and its bridge come along.
+DIRECT3D8 = GAME_BUILD.get("direct3d8", False) is True
 
 
 def host_c_sources():
@@ -206,7 +208,11 @@ def native_dependencies(prepare=False):
         else:
             pin(path, item["sha256"])
     archive = NATIVE / "build/dxvk/libport_dxvk.a"
-    if archive not in pinned or set(runtime) != {"libopenal.so", "libc++_shared.so", "libdxvk_d3d9.so"}:
+    if DIRECT3D8:
+        for name in ("dxvk/bridge8.cpp", "build/dxvk/guest_methods8.inc"):
+            pinned[NATIVE / name] = sha(NATIVE / name)
+    expected_runtime = {"libopenal.so", "libc++_shared.so", "libdxvk_d3d9.so"} | ({"libdxvk_d3d8.so"} if DIRECT3D8 else set())
+    if archive not in pinned or set(runtime) != expected_runtime:
         raise ValueError("Native bundle lacks the audio runtime, DXVK D3D9 or its COM adapter")
     turnip = json.loads((NATIVE / "build/turnip-runtime/build-receipt.json").read_text())
     pin(NATIVE / "tools/build_turnip.py", turnip["build_tool_sha256"])
@@ -540,6 +546,8 @@ def main():
             flags.append("-I" + str(NATIVE / "reference/vkd3d/include"))
         if source.name == "d3d9_dxvk.c":
             flags += ["-I" + str(NATIVE / "dxvk"), "-I" + str(NATIVE / "build/dxvk")]
+            if DIRECT3D8:
+                flags.append("-DVOID_DXVK_D3D8")
         if args.rt_check and source.name.startswith("d3d9_"):
             flags.append("-DVOID_RT_CHECK")
         if coverage:
@@ -571,6 +579,8 @@ def main():
             extra = b"".join(header.read_bytes() for header in sorted((NATIVE / "reference/vkd3d/include").glob("*.h")))
         if source.name == "d3d9_dxvk.c":
             extra = (NATIVE / "build/dxvk/guest_methods.inc").read_bytes() + (NATIVE / "dxvk/query_wait.inc").read_bytes()
+            if DIRECT3D8:
+                extra += (NATIVE / "build/dxvk/guest_methods8.inc").read_bytes()
         if source.parent in HOST_DIRS or source in host_copies:
             # Host .inc files are part of the objects that include them (headers are hashed for all).
             text = source.read_bytes()
