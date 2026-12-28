@@ -18,6 +18,7 @@ class NativeBundleTest(unittest.TestCase):
         self.root = Path(temporary.name)
         self.addCleanup(patch.stopall)
         patch.object(build_android, "ROOT", self.root).start()
+        patch.object(build_android, "DIRECT3D8", False).start()   # whatever the game around this repository draws with
         patch.object(build_android, "NATIVE", self.root / "ext/android-port-native-libs").start()
         elf = bytearray(20)
         elf[:6] = b"\x7fELF\x02\x01"

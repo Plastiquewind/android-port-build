@@ -18,6 +18,7 @@ class NativeSameUnitCallsTest(unittest.TestCase):
         self.assertEqual(len(WRAPS), len(set(WRAPS)))
         self.assertTrue(set(SAME_UNIT_WRAPS) <= set(WRAPS))
 
+    @unittest.skipUnless(SAME_UNIT_WRAPS, "this game wraps no function within its own unit")
     def test_declarations_definition_and_cached_include(self):
         target = SAME_UNIT_WRAPS[0]
         body = 'void ' + target + '(void) {\n    value += 7;\n}\n'
