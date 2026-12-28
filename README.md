@@ -48,7 +48,7 @@ It is one of the repositories a port is assembled from, each held in the game's 
 | `tools/profile_cpu.py`, `tools/gl_share.py` | simpleperf samples of a running game with matching symbols; the GL share of its game thread |
 | `tools/gpu_passes.py` | GPU time per render pass from Turnip's `MESA_GPU_TRACES` |
 | `tools/test_openal.py` | The host's OpenAL path with the real EAX and AAudio output on a device |
-| `tools/pad.sh` | Held gamepad presses over adb and a screenshot |
+| `tools/pad.sh` | Gamepad presses over adb, held where the device's `input` can, and a screenshot |
 
 ```powershell
 python ext/android-port-build/tools/build_apk.py                 # build/apk/<apk>
@@ -75,7 +75,7 @@ android-37.0, NDK 27.2.12479018), a JDK 17 or newer.
 ## Tests
 
 ```powershell
-python -m unittest tests.test_native_bundle tests.test_native_same_unit_calls tests.test_measure_frames tests.test_exe_icon tests.test_art_cache tests.test_check_imports
+python -m unittest tests.test_native_bundle tests.test_native_same_unit_calls tests.test_measure_frames tests.test_exe_icon tests.test_art_cache tests.test_check_imports tests.test_pad
 ```
 
 ## License
